@@ -16,17 +16,95 @@ CREATE TABLE IF NOT EXISTS users (
   terminated_at DATETIME NULL
 );
 
-ALTER TABLE users
-  ADD COLUMN IF NOT EXISTS role ENUM('Admin','Staff') NOT NULL DEFAULT 'Staff' AFTER user_id,
-  ADD COLUMN IF NOT EXISTS last_name VARCHAR(100) NOT NULL DEFAULT '' AFTER role,
-  ADD COLUMN IF NOT EXISTS first_name VARCHAR(100) NOT NULL DEFAULT '' AFTER last_name,
-  ADD COLUMN IF NOT EXISTS middle_name VARCHAR(100) NOT NULL DEFAULT '' AFTER first_name,
-  ADD COLUMN IF NOT EXISTS suffix ENUM('Jr.','II','III') NULL AFTER middle_name,
-  ADD COLUMN IF NOT EXISTS gender ENUM('Male','Female') NOT NULL DEFAULT 'Male' AFTER suffix,
-  ADD COLUMN IF NOT EXISTS phone_number VARCHAR(9) NOT NULL DEFAULT '000000000' AFTER gender,
-  ADD COLUMN IF NOT EXISTS terminated_at DATETIME NULL AFTER is_active,
-  ADD COLUMN IF NOT EXISTS failed_login_attempts INT NOT NULL DEFAULT 0 AFTER password_hash,
-  ADD COLUMN IF NOT EXISTS lock_until DATETIME NULL AFTER failed_login_attempts;
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'role') = 0,
+  "ALTER TABLE users ADD COLUMN role ENUM('Admin','Staff') NOT NULL DEFAULT 'Staff' AFTER user_id",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'last_name') = 0,
+  "ALTER TABLE users ADD COLUMN last_name VARCHAR(100) NOT NULL DEFAULT '' AFTER role",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'first_name') = 0,
+  "ALTER TABLE users ADD COLUMN first_name VARCHAR(100) NOT NULL DEFAULT '' AFTER last_name",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'middle_name') = 0,
+  "ALTER TABLE users ADD COLUMN middle_name VARCHAR(100) NOT NULL DEFAULT '' AFTER first_name",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'suffix') = 0,
+  "ALTER TABLE users ADD COLUMN suffix ENUM('Jr.','II','III') NULL AFTER middle_name",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'gender') = 0,
+  "ALTER TABLE users ADD COLUMN gender ENUM('Male','Female') NOT NULL DEFAULT 'Male' AFTER suffix",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'phone_number') = 0,
+  "ALTER TABLE users ADD COLUMN phone_number VARCHAR(9) NOT NULL DEFAULT '000000000' AFTER gender",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'terminated_at') = 0,
+  "ALTER TABLE users ADD COLUMN terminated_at DATETIME NULL AFTER is_active",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'failed_login_attempts') = 0,
+  "ALTER TABLE users ADD COLUMN failed_login_attempts INT NOT NULL DEFAULT 0 AFTER password_hash",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'lock_until') = 0,
+  "ALTER TABLE users ADD COLUMN lock_until DATETIME NULL AFTER failed_login_attempts",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
 
 UPDATE users
 SET role = 'Admin'
@@ -137,9 +215,23 @@ CREATE TABLE IF NOT EXISTS items (
   CONSTRAINT fk_items_brand FOREIGN KEY (brand_id) REFERENCES brands(brand_id)
 );
 
-ALTER TABLE items
-  ADD COLUMN IF NOT EXISTS target_qty INT NOT NULL DEFAULT 1 AFTER brand_id,
-  ADD COLUMN IF NOT EXISTS item_status ENUM('ACTIVE','INACTIVE') NOT NULL DEFAULT 'ACTIVE' AFTER status;
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'items' AND COLUMN_NAME = 'target_qty') = 0,
+  "ALTER TABLE items ADD COLUMN target_qty INT NOT NULL DEFAULT 1 AFTER brand_id",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'items' AND COLUMN_NAME = 'item_status') = 0,
+  "ALTER TABLE items ADD COLUMN item_status ENUM('ACTIVE','INACTIVE') NOT NULL DEFAULT 'ACTIVE' AFTER status",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
 
 UPDATE items
 SET item_status = 'ACTIVE'
@@ -165,9 +257,23 @@ CREATE TABLE IF NOT EXISTS pairs (
 );
 
 
-ALTER TABLE pairs
-  ADD COLUMN IF NOT EXISTS gender ENUM('Male','Female') NOT NULL DEFAULT 'Male' AFTER us_size,
-  ADD COLUMN IF NOT EXISTS remarks VARCHAR(255) NULL AFTER selling_price;
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pairs' AND COLUMN_NAME = 'gender') = 0,
+  "ALTER TABLE pairs ADD COLUMN gender ENUM('Male','Female') NOT NULL DEFAULT 'Male' AFTER us_size",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
+
+SET @add_column_sql := IF(
+  (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pairs' AND COLUMN_NAME = 'remarks') = 0,
+  "ALTER TABLE pairs ADD COLUMN remarks VARCHAR(255) NULL AFTER selling_price",
+  "SELECT 1"
+);
+PREPARE stmt_add_column FROM @add_column_sql;
+EXECUTE stmt_add_column;
+DEALLOCATE PREPARE stmt_add_column;
 
 UPDATE pairs
 SET gender = CASE
