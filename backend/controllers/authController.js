@@ -139,51 +139,67 @@ async function register(req, res) {
   const gender = String(req.body.gender || '').trim();
   const phone_number = normalizePhoneNumber(req.body.phone_number);
 
+  const conn = await pool.getConnection();
   try {
-    const totalUsers = await getUserCount();
+    await conn.beginTransaction();
+
+    const [[countRow]] = await conn.query('SELECT COUNT(*) AS total FROM users');
+    const totalUsers = Number(countRow.total || 0);
     const isBootstrap = totalUsers === 0;
     const actor = req.session && req.session.user ? req.session.user : null;
     const isAdminInitiated = Boolean(actor && actor.role === 'Admin');
 
     if (!isBootstrap && !isAdminInitiated) {
+      await conn.rollback();
       return res.status(403).json({ error: 'Public signup is disabled. Contact your admin to create an account.' });
     }
 
     const role = isBootstrap ? 'Admin' : 'Staff';
 
     if (isBootstrap && !agree) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Please accept terms and conditions.' });
     }
 
     if (!last_name || !first_name || !middle_name || !username || !email || !password || !gender || !phone_number) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Last name, first name, middle name, username, email, gender, phone number, and password are required.' });
     }
 
     if (suffix && !VALID_SUFFIXES.has(suffix)) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Invalid suffix.' });
     }
 
     if (!VALID_GENDERS.has(gender)) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Gender must be Male or Female.' });
     }
 
     if (!/^\d{9}$/.test(phone_number)) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Phone number must be 9 digits after +639 (example: +639123456789).' });
     }
 
     const policy = validatePasswordRules(password);
-    if (!policy.ok) return res.status(400).json({ error: policy.message });
+    if (!policy.ok) {
+      await conn.rollback();
+      return res.status(400).json({ error: policy.message });
+    }
 
-    const [[existingUser]] = await pool.query(
+    const [[existingUser]] = await conn.query(
       'SELECT user_id FROM users WHERE username = ? OR email = ?',
       [username, email]
     );
-    if (existingUser) return res.status(409).json({ error: 'Username or email already exists.' });
+    if (existingUser) {
+      await conn.rollback();
+      return res.status(409).json({ error: 'Username or email already exists.' });
+    }
 
-    const user_id = await generateUserId();
+    const user_id = await generateUserId(conn);
     const hash = await bcrypt.hash(password, 10);
 
-    await pool.query(
+    await conn.query(
       `INSERT INTO users (user_id, role, last_name, first_name, middle_name, suffix, gender, phone_number, username, email, password_hash)
        VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       [user_id, role, last_name, first_name, middle_name, suffix, gender, phone_number, username, email, hash]
@@ -194,19 +210,23 @@ async function register(req, res) {
         user_id: actor.user_id,
         action_type: role === 'Staff' ? 'CREATE_STAFF' : 'CREATE_ADMIN',
         description: `Created ${role} account for ${username} (${user_id})`
-      });
+      }, conn);
+      await conn.commit();
       return res.json({ message: `${role} account created successfully.`, user_id });
     }
 
-    await logActivity({ user_id, action_type: 'REGISTER', description: 'User registered' });
+    await logActivity({ user_id, action_type: 'REGISTER', description: 'User registered' }, conn);
+    await conn.commit();
     return res.json({ message: 'Registered successfully, please log in.', user_id });
   } catch (err) {
+    await conn.rollback();
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Username or email already exists.' });
     }
-    const msg = err.sqlMessage || err.message || 'Registration failed';
     console.error('Register error:', err);
-    return res.status(500).json({ error: msg });
+    return res.status(500).json({ error: 'Registration failed' });
+  } finally {
+    conn.release();
   }
 }
 
@@ -313,35 +333,42 @@ async function forgotPassword(req, res) {
   const { email } = req.body;
   if (!email) return res.status(400).json({ error: 'Email is required.' });
 
+  const conn = await pool.getConnection();
   try {
-    const [[user]] = await pool.query(
+    await conn.beginTransaction();
+    const [[user]] = await conn.query(
       'SELECT user_id, email FROM users WHERE email = ? AND is_active = 1 LIMIT 1',
       [email]
     );
 
     if (!user) {
+      await conn.rollback();
       return res.json({ message: 'If that email exists, a reset link was sent.' });
     }
 
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-    await pool.query(
+    await conn.query(
       'UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL',
       [user.user_id]
     );
 
-    await pool.query(
+    await conn.query(
       `INSERT INTO password_resets (user_id, token_hash, expires_at)
        VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR))`,
       [user.user_id, tokenHash]
     );
 
     await sendResetEmail(user.email, token);
+    await conn.commit();
     return res.json({ message: 'If that email exists, a reset link was sent.' });
   } catch (err) {
+    await conn.rollback();
     console.error('Forgot password error:', err);
-    return res.status(500).json({ error: err.message || 'Failed to process forgot password request.' });
+    return res.status(500).json({ error: 'Failed to process forgot password request.' });
+  } finally {
+    conn.release();
   }
 }
 
@@ -354,36 +381,44 @@ async function resetPassword(req, res) {
   const policy = validatePasswordRules(newPassword);
   if (!policy.ok) return res.status(400).json({ error: policy.message });
 
+  const conn = await pool.getConnection();
   try {
+    await conn.beginTransaction();
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const [[resetRow]] = await pool.query(
+    const [[resetRow]] = await conn.query(
       `SELECT pr.reset_id, pr.user_id
        FROM password_resets pr
        JOIN users u ON u.user_id = pr.user_id
        WHERE pr.token_hash = ? AND pr.used_at IS NULL AND pr.expires_at > UTC_TIMESTAMP() AND u.is_active = 1
        ORDER BY pr.reset_id DESC
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [tokenHash]
     );
 
     if (!resetRow) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Invalid or expired reset token.' });
     }
 
     const newHash = await bcrypt.hash(newPassword, 10);
-    await pool.query('UPDATE users SET password_hash = ?, updated_at = NOW() WHERE user_id = ?', [newHash, resetRow.user_id]);
-    await pool.query('UPDATE password_resets SET used_at = NOW() WHERE reset_id = ?', [resetRow.reset_id]);
+    await conn.query('UPDATE users SET password_hash = ?, updated_at = NOW() WHERE user_id = ?', [newHash, resetRow.user_id]);
+    await conn.query('UPDATE password_resets SET used_at = NOW() WHERE reset_id = ?', [resetRow.reset_id]);
 
     await logActivity({
       user_id: resetRow.user_id,
       action_type: 'CHANGE_PASSWORD',
       description: 'Password changed via forgot-password flow'
-    });
+    }, conn);
 
+    await conn.commit();
     return res.json({ message: 'Password reset successful. You can now log in.' });
   } catch (err) {
+    await conn.rollback();
     console.error('Reset password error:', err);
     return res.status(500).json({ error: 'Failed to reset password.' });
+  } finally {
+    conn.release();
   }
 }
 

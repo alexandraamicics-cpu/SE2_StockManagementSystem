@@ -14,8 +14,8 @@ function isWaitingStock(available, targetQty) {
   return availableCount <= threshold;
 }
 
-async function recomputeItemStatus(itemId) {
-  const [[item]] = await pool.query(
+async function recomputeItemStatus(itemId, db = pool) {
+  const [[item]] = await db.query(
     `SELECT item_id, target_qty, status AS previous_status
      FROM items
      WHERE item_id = ? AND is_deleted = 0`,
@@ -24,7 +24,7 @@ async function recomputeItemStatus(itemId) {
 
   if (!item) return null;
 
-  const [[counts]] = await pool.query(
+  const [[counts]] = await db.query(
     `SELECT
         SUM(CASE WHEN status = 'AVAILABLE' AND is_deleted = 0 THEN 1 ELSE 0 END) AS available_count,
         SUM(CASE WHEN is_deleted = 0 THEN 1 ELSE 0 END) AS total_count,
@@ -44,7 +44,7 @@ async function recomputeItemStatus(itemId) {
   const changed = status !== item.previous_status;
 
   if (changed) {
-    await pool.query(
+    await db.query(
       `UPDATE items SET status = ?, updated_at = NOW() WHERE item_id = ?`,
       [status, itemId]
     );

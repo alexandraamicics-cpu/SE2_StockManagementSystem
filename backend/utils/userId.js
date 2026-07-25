@@ -1,11 +1,16 @@
 const pool = require('../db');
 
-async function generateUserId() {
+async function generateUserId(db = pool) {
   const now = new Date();
   const year = now.getFullYear();
   const prefix = String(year);
-  const [rows] = await pool.query(
-    'SELECT MAX(user_id) as maxId FROM users WHERE user_id LIKE ?',
+  const [rows] = await db.query(
+    `SELECT user_id AS maxId
+     FROM users
+     WHERE user_id LIKE ?
+     ORDER BY user_id DESC
+     LIMIT 1
+     FOR UPDATE`,
     [`${prefix}%`]
   );
   let nextSeq = 1;

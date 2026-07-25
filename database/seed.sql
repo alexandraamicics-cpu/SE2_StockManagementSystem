@@ -1,25 +1,21 @@
-USE db_1800soles_stock_management;
-
-DELETE FROM activity_log;
-DELETE FROM pairs;
-DELETE FROM items;
-DELETE FROM password_resets;
--- Intentionally do not delete users.
--- This allows the project to run with zero default users.
--- while preserving any real users that already registered.
+-- Non-destructive demo seed.
+-- Existing users, inventory, and logs are preserved.
 
 SET @adidas := (SELECT brand_id FROM brands WHERE brand_name='Adidas');
 SET @nike := (SELECT brand_id FROM brands WHERE brand_name='Nike');
 
 INSERT INTO items (item_name, sku, colorway, brand_id, target_qty, item_condition, status, last_movement_type, last_movement_at)
-VALUES
-('Jordan 4', 'DC7770-160', 'Sail', @nike, 10, 'Brand New', 'IN_STOCK', 'SOLD', '2026-04-20 10:11:00'),
-('Spezial', 'ADI-SPZL-001', 'Core Black', @adidas, 10, 'Brand New', 'IN_STOCK', 'STOCK_IN', '2026-04-20 09:05:00');
+SELECT 'Jordan 4', 'DC7770-160', 'Sail', @nike, 10, 'Brand New', 'IN_STOCK', 'SOLD', '2026-04-20 10:11:00'
+WHERE NOT EXISTS (SELECT 1 FROM items WHERE sku = 'DC7770-160');
+
+INSERT INTO items (item_name, sku, colorway, brand_id, target_qty, item_condition, status, last_movement_type, last_movement_at)
+SELECT 'Spezial', 'ADI-SPZL-001', 'Core Black', @adidas, 10, 'Brand New', 'IN_STOCK', 'STOCK_IN', '2026-04-20 09:05:00'
+WHERE NOT EXISTS (SELECT 1 FROM items WHERE sku = 'ADI-SPZL-001');
 
 SET @item1 := (SELECT item_id FROM items WHERE sku='DC7770-160');
 SET @item2 := (SELECT item_id FROM items WHERE sku='ADI-SPZL-001');
 
-INSERT INTO pairs (pair_code, item_id, us_size, gender, pair_condition, cost_price, selling_price, remarks, status, sold_at, sold_price)
+INSERT IGNORE INTO pairs (pair_code, item_id, us_size, gender, pair_condition, cost_price, selling_price, remarks, status, sold_at, sold_price)
 VALUES
 ('P-001', @item1, '8', 'Male', 'New', 2400.00, 3200.00, NULL, 'AVAILABLE', NULL, NULL),
 ('P-002', @item1, '8', 'Male', 'New', 2400.00, 3200.00, NULL, 'AVAILABLE', NULL, NULL),

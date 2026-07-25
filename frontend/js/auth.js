@@ -113,6 +113,53 @@ function showToast(msg, ok = true) {
   }, 3000);
 }
 
+function requestForgotPasswordEmail() {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop terms-backdrop';
+    backdrop.style.display = 'flex';
+    backdrop.innerHTML = `
+      <div class="modal terms-modal" role="dialog" aria-modal="true" aria-labelledby="forgotTitle">
+        <div class="modal-header">
+          <h2 id="forgotTitle">Forgot Password</h2>
+          <button class="close-btn" id="forgotCloseIcon" type="button">&times;</button>
+        </div>
+        <div class="form-group">
+          <label for="forgotEmailInput">Registered email</label>
+          <input class="input" id="forgotEmailInput" type="email" placeholder="Enter your registered email" autofocus>
+        </div>
+        <div class="terms-actions">
+          <button class="secondary-btn" id="forgotCancelBtn" type="button">Cancel</button>
+          <button class="primary-btn" id="forgotSubmitBtn" type="button">Send Reset Link</button>
+        </div>
+      </div>
+    `;
+
+    const close = (value = '') => {
+      backdrop.remove();
+      resolve(value);
+    };
+    const submit = () => {
+      const input = backdrop.querySelector('#forgotEmailInput');
+      close((input?.value || '').trim());
+    };
+
+    backdrop.querySelector('#forgotCloseIcon')?.addEventListener('click', () => close(''));
+    backdrop.querySelector('#forgotCancelBtn')?.addEventListener('click', () => close(''));
+    backdrop.querySelector('#forgotSubmitBtn')?.addEventListener('click', submit);
+    backdrop.querySelector('#forgotEmailInput')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') submit();
+      if (event.key === 'Escape') close('');
+    });
+    backdrop.addEventListener('click', (event) => {
+      if (event.target === backdrop) close('');
+    });
+
+    document.body.appendChild(backdrop);
+    backdrop.querySelector('#forgotEmailInput')?.focus();
+  });
+}
+
 function toggleVisibility(triggerId, inputId) {
   const trig = document.getElementById(triggerId);
   const input = document.getElementById(inputId);
@@ -264,7 +311,7 @@ const forgotLink = document.getElementById('forgotLink');
 if (forgotLink) {
   forgotLink.addEventListener('click', async (e) => {
     e.preventDefault();
-    const email = (prompt('Enter your registered email:') || '').trim();
+    const email = await requestForgotPasswordEmail();
     if (!email) return;
     try {
       await requestJSON('/api/auth/forgot-password', {

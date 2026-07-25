@@ -5,8 +5,6 @@ const MySQLStore = require('express-mysql-session')(session);
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const dotenv = require('dotenv');
-const fs = require('fs');
-const mysql = require('mysql2/promise');
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
@@ -17,42 +15,23 @@ const activityRoutes = require('./routes/activity');
 const analyticsRoutes = require('./routes/analytics');
 const settingsRoutes = require('./routes/settings');
 const overviewRoutes = require('./routes/overview');
+const { getDatabaseConfig } = require('./config/dbConfig');
+const { migrateDatabase } = require('./scripts/dbMigrate');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 const isProduction = process.env.NODE_ENV === 'production';
 
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'db_1800soles_stock_management',
-  port: Number(process.env.DB_PORT || '3306')
-};
-
-async function ensureSchema() {
-  const schemaPath = path.join(process.cwd(), 'database', 'schema.sql');
-  if (!fs.existsSync(schemaPath)) return;
-
-  const schema = fs.readFileSync(schemaPath, 'utf8');
-  const conn = await mysql.createConnection({
-    host: dbConfig.host,
-    user: dbConfig.user,
-    password: dbConfig.password,
-    port: dbConfig.port,
-    multipleStatements: true
-  });
-
-  await conn.query(schema);
-  await conn.end();
-}
-
 if (isProduction) {
   app.set('trust proxy', 1);
 }
 
+const allowedOrigin = process.env.FRONTEND_ORIGIN || process.env.APP_BASE_URL || `http://localhost:${PORT}`;
 app.use(cors({
-  origin: true,
+  origin(origin, callback) {
+    if (!origin || origin === allowedOrigin) return callback(null, true);
+    return callback(new Error('CORS origin not allowed'));
+  },
   credentials: true
 }));
 app.use(express.json());
@@ -69,10 +48,17 @@ app.use('/api', (_req, res, next) => {
 });
 
 async function start() {
+  let dbConfig;
   try {
-    await ensureSchema();
+    if (!process.env.SESSION_SECRET) {
+      throw new Error('SESSION_SECRET is required. Check your .env file.');
+    }
+    const migrated = await migrateDatabase();
+    dbConfig = getDatabaseConfig().config;
+    console.log(`Database ready: ${migrated.dbName}`);
   } catch (err) {
-    console.error('Failed to ensure DB schema:', err);
+    console.error(`Startup failed: ${err.message}`);
+    process.exit(1);
   }
 
   const sessionStore = new MySQLStore(dbConfig);
@@ -80,7 +66,7 @@ async function start() {
 
   app.use(session({
     name: 'sessid',
-    secret: process.env.SESSION_SECRET || 'secret',
+    secret: process.env.SESSION_SECRET,
     store: sessionStore,
     resave: false,
     saveUninitialized: false,

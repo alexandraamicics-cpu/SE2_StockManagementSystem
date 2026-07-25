@@ -1,13 +1,16 @@
 {
   "name": "stockmanagementsystem",
   "version": "1.0.0",
-  "description": "1800 Soles – Stock Management System (Express + MySQL + vanilla JS)",
+  "description": "1800Soles Stock Management System (Express + MySQL + vanilla JS)",
   "main": "backend/index.js",
   "scripts": {
     "start": "node backend/index.js",
     "dev": "nodemon backend/index.js",
     "db:init": "node backend/scripts/dbInit.js",
-    "test": "echo \"No automated tests yet\""
+    "db:migrate": "node backend/scripts/dbMigrate.js",
+    "db:seed-demo": "node backend/scripts/dbSeedDemo.js",
+    "db:reset-demo": "node backend/scripts/dbResetDemo.js",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",

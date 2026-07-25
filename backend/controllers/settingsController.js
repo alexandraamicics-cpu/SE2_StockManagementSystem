@@ -211,35 +211,44 @@ async function createStaffAccount(req, res) {
   const gender = String(req.body.gender || '').trim();
   const phone_number = normalizePhoneNumber(req.body.phone_number);
 
+  const conn = await pool.getConnection();
   try {
+    await conn.beginTransaction();
     if (!last_name || !first_name || !middle_name || !gender || !phone_number || !username || !email) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Last name, first name, middle name, gender, phone number, username, and email are required.' });
     }
 
     if (suffix && !VALID_SUFFIXES.has(suffix)) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Invalid suffix.' });
     }
 
     if (!VALID_GENDERS.has(gender)) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Gender must be Male or Female.' });
     }
 
     if (!/^\d{9}$/.test(phone_number)) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Phone number must be 9 digits after +639 (example: +639123456789).' });
     }
 
 
-    const [[existingUser]] = await pool.query(
+    const [[existingUser]] = await conn.query(
       'SELECT user_id FROM users WHERE username = ? OR email = ?',
       [username, email]
     );
-    if (existingUser) return res.status(409).json({ error: 'Username or email already exists.' });
+    if (existingUser) {
+      await conn.rollback();
+      return res.status(409).json({ error: 'Username or email already exists.' });
+    }
 
-    const user_id = await generateUserId();
+    const user_id = await generateUserId(conn);
     const bootstrapSecret = crypto.randomBytes(24).toString('hex');
     const hash = await bcrypt.hash(bootstrapSecret, 10);
 
-    await pool.query(
+    await conn.query(
       `INSERT INTO users (user_id, role, last_name, first_name, middle_name, suffix, gender, phone_number, username, email, password_hash)
        VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       [user_id, 'Staff', last_name, first_name, middle_name, suffix, gender, phone_number, username, email, hash]
@@ -249,15 +258,19 @@ async function createStaffAccount(req, res) {
       user_id: req.session.user.user_id,
       action_type: 'CREATE_STAFF',
       description: `Created staff account for ${username} (${user_id})`
-    });
+    }, conn);
 
+    await conn.commit();
     return res.json({ message: 'Staff account created successfully. Send reset link so staff can set a password.', user_id });
   } catch (err) {
+    await conn.rollback();
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Username or email already exists.' });
     }
     console.error(err);
     return res.status(500).json({ error: 'Failed to create staff account' });
+  } finally {
+    conn.release();
   }
 }
 
@@ -330,43 +343,60 @@ async function updateStaffStatus(req, res) {
   const { userId } = req.params;
   const { is_active, admin_password } = req.body;
 
+  const conn = await pool.getConnection();
   try {
+    await conn.beginTransaction();
     const stepUpError = await verifyAdminPassword(req, admin_password);
-    if (stepUpError) return res.status(401).json({ error: stepUpError });
+    if (stepUpError) {
+      await conn.rollback();
+      return res.status(401).json({ error: stepUpError });
+    }
 
     if (!['0', '1', 0, 1, true, false].includes(is_active)) {
+      await conn.rollback();
       return res.status(400).json({ error: 'is_active must be true/false or 1/0.' });
     }
 
     const activeFlag = is_active === true || is_active === 1 || is_active === '1' ? 1 : 0;
 
-    const [[target]] = await pool.query(
+    const [[target]] = await conn.query(
       `SELECT user_id, username, role
        FROM users
        WHERE user_id = ?
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [userId]
     );
 
-    if (!target) return res.status(404).json({ error: 'User not found.' });
-    if (target.role !== 'Staff') return res.status(400).json({ error: 'Only Staff accounts can be updated here.' });
+    if (!target) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    if (target.role !== 'Staff') {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Only Staff accounts can be updated here.' });
+    }
 
-    await pool.query('UPDATE users SET is_active = ?, terminated_at = CASE WHEN ? = 0 THEN NOW() ELSE NULL END, updated_at = NOW() WHERE user_id = ?', [activeFlag, activeFlag, userId]);
+    await conn.query('UPDATE users SET is_active = ?, terminated_at = CASE WHEN ? = 0 THEN NOW() ELSE NULL END, updated_at = NOW() WHERE user_id = ?', [activeFlag, activeFlag, userId]);
 
     if (!activeFlag) {
-      await pool.query('DELETE FROM sessions WHERE data LIKE ?', [`%\"user_id\":\"${userId}\"%`]);
+      await conn.query('DELETE FROM sessions WHERE data LIKE ?', [`%\"user_id\":\"${userId}\"%`]);
     }
 
     await logActivity({
       user_id: req.session.user.user_id,
       action_type: activeFlag ? 'ACTIVATE_STAFF' : 'DEACTIVATE_STAFF',
       description: `${activeFlag ? 'Activated' : 'Deactivated'} staff account ${target.username} (${target.user_id})`
-    });
+    }, conn);
 
+    await conn.commit();
     return res.json({ message: `Staff account ${activeFlag ? 'activated' : 'deactivated'} successfully.` });
   } catch (err) {
+    await conn.rollback();
     console.error(err);
     return res.status(500).json({ error: 'Failed to update staff status' });
+  } finally {
+    conn.release();
   }
 }
 
@@ -412,31 +442,46 @@ async function sendStaffResetLink(req, res) {
   const { userId } = req.params;
   const { admin_password } = req.body;
 
+  const conn = await pool.getConnection();
   try {
+    await conn.beginTransaction();
     const stepUpError = await verifyAdminPassword(req, admin_password);
-    if (stepUpError) return res.status(401).json({ error: stepUpError });
+    if (stepUpError) {
+      await conn.rollback();
+      return res.status(401).json({ error: stepUpError });
+    }
 
-    const [[staff]] = await pool.query(
+    const [[staff]] = await conn.query(
       `SELECT user_id, username, email, role, is_active
        FROM users
        WHERE user_id = ?
-       LIMIT 1`,
+       LIMIT 1
+       FOR UPDATE`,
       [userId]
     );
 
-    if (!staff) return res.status(404).json({ error: 'User not found.' });
-    if (staff.role !== 'Staff') return res.status(400).json({ error: 'Only Staff accounts can use this action.' });
-    if (!staff.is_active) return res.status(400).json({ error: 'Cannot send reset link to an inactive account.' });
+    if (!staff) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    if (staff.role !== 'Staff') {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Only Staff accounts can use this action.' });
+    }
+    if (!staff.is_active) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Cannot send reset link to an inactive account.' });
+    }
 
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-    await pool.query(
+    await conn.query(
       'UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL',
       [staff.user_id]
     );
 
-    await pool.query(
+    await conn.query(
       `INSERT INTO password_resets (user_id, token_hash, expires_at)
        VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR))`,
       [staff.user_id, tokenHash]
@@ -448,12 +493,16 @@ async function sendStaffResetLink(req, res) {
       user_id: req.session.user.user_id,
       action_type: 'RESET_STAFF_PASSWORD',
       description: `Sent password reset link to ${staff.username} (${staff.user_id})`
-    });
+    }, conn);
 
+    await conn.commit();
     return res.json({ message: 'Password reset link sent to staff email.' });
   } catch (err) {
+    await conn.rollback();
     console.error(err);
-    return res.status(500).json({ error: err.message || 'Failed to send reset link' });
+    return res.status(500).json({ error: 'Failed to send reset link' });
+  } finally {
+    conn.release();
   }
 }
 

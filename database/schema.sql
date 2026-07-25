@@ -1,6 +1,3 @@
-CREATE DATABASE IF NOT EXISTS db_1800soles_stock_management;
-USE db_1800soles_stock_management;
-
 CREATE TABLE IF NOT EXISTS users (
   user_id CHAR(8) PRIMARY KEY,
   role ENUM('Admin','Staff') NOT NULL DEFAULT 'Staff',
@@ -71,7 +68,7 @@ ALTER TABLE users
 SET @has_legacy_name := (
   SELECT COUNT(*)
   FROM INFORMATION_SCHEMA.COLUMNS
-  WHERE TABLE_SCHEMA = 'db_1800soles_stock_management'
+  WHERE TABLE_SCHEMA = DATABASE()
     AND TABLE_NAME = 'users'
     AND COLUMN_NAME = 'name'
 );

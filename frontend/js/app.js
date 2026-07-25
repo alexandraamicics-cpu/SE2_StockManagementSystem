@@ -17,6 +17,16 @@ function escapeHtml(value = '') {
     .replace(/'/g, '&#39;');
 }
 
+function formatCsvField(value) {
+  const text = String(value ?? '');
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function isOthersBrandSelected(select) {
+  const option = select?.selectedOptions?.[0];
+  return String(option?.textContent || '').trim().toLowerCase() === 'others';
+}
+
 async function api(url, options = {}) {
   const res = await fetch(url, { credentials: 'include', ...options });
   const body = await res.json().catch(() => ({}));
@@ -312,10 +322,10 @@ async function loadHome() {
           <div class="recent-item">
             <div class="recent-left">
               <span class="recent-dot"></span>
-              <span>${entry.item_display || formatActionLabel(entry.action_type)}</span>
+              <span>${escapeHtml(entry.item_display || formatActionLabel(entry.action_type))}</span>
             </div>
             <div class="recent-meta">
-              <span class="${recentPillClass(entry.action_type)}">${formatActionLabel(entry.action_type)}</span>
+              <span class="${recentPillClass(entry.action_type)}">${escapeHtml(formatActionLabel(entry.action_type))}</span>
               <span>Qty: ${entry.quantity ?? 0}</span>
               <span>${new Date(entry.timestamp).toLocaleString()}</span>
             </div>
@@ -356,11 +366,11 @@ function renderItemsTable(data, page = 1) {
 
   tbody.innerHTML = pagedRows.map(item => `
     <tr>
-      <td><div style="font-weight:700;">${item.item_name}</div><div style="color:#8a7c73; font-size:13px;">SKU: ${item.sku}</div></td>
+      <td><div style="font-weight:700;">${escapeHtml(item.item_name)}</div><div style="color:#8a7c73; font-size:13px;">SKU: ${escapeHtml(item.sku)}</div></td>
       <td style="font-weight:700; text-align:center;">${item.qty_available}</td>
-      <td>${item.last_movement_type ? `${friendlyMove(item.last_movement_type)} &bull; ${item.last_movement_at ? item.last_movement_at.substring(0,10) : ''}` : '-'}</td>
+      <td>${item.last_movement_type ? `${escapeHtml(friendlyMove(item.last_movement_type))} &bull; ${item.last_movement_at ? escapeHtml(item.last_movement_at.substring(0,10)) : ''}` : '-'}</td>
       <td><span class="status-pill ${item.status === 'IN_STOCK' ? 'status-instock' : 'status-wait'}">${item.status === 'IN_STOCK' ? 'In Stock' : 'Waiting Stock'}</span></td>
-      <td><button class="action-btn" data-details="${item.item_id}">Details</button></td>
+      <td><button class="action-btn" data-details="${escapeHtml(item.item_id)}">Details</button></td>
     </tr>
   `).join('');
 
@@ -394,13 +404,13 @@ function renderArchivedItemsTable(data, page = 1) {
   } else {
     tbody.innerHTML = pagedRows.map((item) => `
       <tr class="archived-row" data-archived-row="${item.item_id}" title="Open item details">
-        <td><div style="font-weight:700;">${item.item_name}</div><div style="color:#8a7c73; font-size:13px;">SKU: ${item.sku}</div></td>
+        <td><div style="font-weight:700;">${escapeHtml(item.item_name)}</div><div style="color:#8a7c73; font-size:13px;">SKU: ${escapeHtml(item.sku)}</div></td>
         <td style="font-weight:700; text-align:center;">${item.qty_available}</td>
-        <td>${item.last_movement_type ? `${friendlyMove(item.last_movement_type)} &bull; ${item.last_movement_at ? item.last_movement_at.substring(0,10) : ''}` : '-'}</td>
+        <td>${item.last_movement_type ? `${escapeHtml(friendlyMove(item.last_movement_type))} &bull; ${item.last_movement_at ? escapeHtml(item.last_movement_at.substring(0,10)) : ''}` : '-'}</td>
         <td>
           <div class="archive-actions">
-            <button class="action-btn restore-btn" data-restore-item="${item.item_id}">Restore</button>
-            <button class="danger-btn" data-delete-item="${item.item_id}">Delete Permanently</button>
+            <button class="action-btn restore-btn" data-restore-item="${escapeHtml(item.item_id)}">Restore</button>
+            <button class="danger-btn" data-delete-item="${escapeHtml(item.item_id)}">Delete Permanently</button>
           </div>
         </td>
       </tr>
@@ -422,7 +432,12 @@ function renderArchivedItemsTable(data, page = 1) {
   tbody.querySelectorAll('[data-restore-item]').forEach((btn) => {
     btn.addEventListener('click', async (event) => {
       event.stopPropagation();
-      if (!confirm('Restore this archived item?')) return;
+      const confirmed = await requestConfirmation({
+        title: 'Restore Item',
+        message: 'Restore this archived item?',
+        confirmText: 'Restore'
+      });
+      if (!confirmed) return;
       try {
         await api(`/api/items/${btn.dataset.restoreItem}/restore`, { method: 'PUT' });
         showToast('Item restored');
@@ -441,7 +456,13 @@ function renderArchivedItemsTable(data, page = 1) {
         showToast('Only Admin can permanently delete archived items.', false);
         return;
       }
-      if (!confirm('Delete this item permanently? This cannot be undone.')) return;
+      const confirmed = await requestConfirmation({
+        title: 'Delete Item Permanently',
+        message: 'Delete this item permanently? This cannot be undone.',
+        confirmText: 'Delete',
+        danger: true
+      });
+      if (!confirmed) return;
 
       try {
         await api(`/api/items/${btn.dataset.deleteItem}/permanent`, {
@@ -519,8 +540,8 @@ function renderActivityTable(data, page = 1) {
     tbody.innerHTML = pagedRows.map((a) => `
       <tr>
         <td>${formatActivityDate(a.timestamp)}</td>
-        <td>${a.item_display || ''}</td>
-        <td><span class="status-pill ${actionPillClass(a.action_type)}">${formatActionLabel(a.action_type)}</span></td>
+        <td>${escapeHtml(a.item_display || '')}</td>
+        <td><span class="status-pill ${actionPillClass(a.action_type)}">${escapeHtml(formatActionLabel(a.action_type))}</span></td>
         <td>${a.quantity ?? 0}</td>
         <td>${a.sold_price ? formatPeso(a.sold_price) : ''}</td>
       </tr>
@@ -737,7 +758,7 @@ function openAddItemModal(item = null, options = {}) {
   const customBrandInput = modalContent.querySelector('#aiCustomBrand');
   const updateCustomBrandField = () => {
     if (!customBrandWrap || !customBrandInput || !brandSelect) return;
-    const isOthers = String(brandSelect.value || '') === '5';
+    const isOthers = isOthersBrandSelected(brandSelect);
     customBrandWrap.style.display = isOthers ? '' : 'none';
     customBrandInput.required = isOthers;
     if (!isOthers) customBrandInput.value = '';
@@ -783,7 +804,9 @@ async function submitAddItem() {
   if (!item_name || !colorway || !brand_id || !Number.isFinite(target_qty) || target_qty < 1 || (!editingItemId && !sku)) {
     return showToast('Please complete all required fields', false);
   }
-  if (!editingItemId && brand_id === 5 && !custom_brand_name) {
+  const brandSelect = document.getElementById('aiBrand');
+  const usesCustomBrand = isOthersBrandSelected(brandSelect);
+  if (!editingItemId && usesCustomBrand && !custom_brand_name) {
     return showToast('Please enter the brand name for Others', false);
   }
 
@@ -804,7 +827,7 @@ async function submitAddItem() {
           sku,
           colorway,
           brand_id,
-          custom_brand_name: brand_id === 5 ? custom_brand_name : undefined,
+          custom_brand_name: usesCustomBrand ? custom_brand_name : undefined,
           target_qty: Math.floor(target_qty)
         })
       });
@@ -876,7 +899,7 @@ function requestConfirmation({ title, message, confirmText = 'Confirm', danger =
       closeModal();
       settle(false);
     };
-    const confirm = () => {
+    const confirmAction = () => {
       closeModal();
       settle(true);
     };
@@ -887,10 +910,13 @@ function requestConfirmation({ title, message, confirmText = 'Confirm', danger =
 
     if (cancelBtn) cancelBtn.addEventListener('click', cancel);
     if (closeBtn) closeBtn.addEventListener('click', cancel);
-    if (confirmBtn) confirmBtn.addEventListener('click', confirm);
+    if (confirmBtn) confirmBtn.addEventListener('click', confirmAction);
     if (backdrop) {
       backdrop.addEventListener('click', (event) => {
-        if (event.target === backdrop) settle(false);
+        if (event.target === backdrop) {
+          closeModal();
+          settle(false);
+        }
       }, { once: true });
     }
   });
@@ -906,7 +932,7 @@ function requestAdminPassword(actionLabel = 'continue') {
         <button class="close-btn" type="button" id="adminPassCloseBtn">&times;</button>
       </div>
       <div class="form-group" style="margin-bottom:0;">
-        <label>Enter admin password to ${actionLabel}</label>
+        <label>Enter admin password to ${escapeHtml(actionLabel)}</label>
         <div style="position:relative;">
           <input type="password" class="input" id="adminPasswordInput" placeholder="Admin password" autofocus>
           <i class="fa fa-eye" id="toggleAdminPassword" style="position:absolute; right:12px; top:12px; color:#b3a399; cursor:pointer"></i>
@@ -961,12 +987,15 @@ function requestAdminPassword(actionLabel = 'continue') {
     if (confirmBtn) confirmBtn.addEventListener('click', confirm);
     if (input) {
       input.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') confirm();
+        if (event.key === 'Enter') confirmAction();
       });
     }
     if (backdrop) {
       backdrop.addEventListener('click', (event) => {
-        if (event.target === backdrop) settle(null);
+        if (event.target === backdrop) {
+          closeModal();
+          settle(null);
+        }
       }, { once: true });
     }
   });
@@ -1119,22 +1148,22 @@ async function openDetails(itemId) {
 
       return `
         <tr>
-          <td class="pair-id-cell">${p.pair_code}</td>
-          <td>${p.us_size}</td>
-          <td>${p.gender || ''}</td>
-          <td>${p.pair_condition}</td>
+          <td class="pair-id-cell">${escapeHtml(p.pair_code)}</td>
+          <td>${escapeHtml(p.us_size)}</td>
+          <td>${escapeHtml(p.gender || '')}</td>
+          <td>${escapeHtml(p.pair_condition)}</td>
           <td>${formatPeso(p.cost_price)}</td>
           <td>${formatPeso(p.selling_price)}</td>
           <td>${escapeHtml(p.remarks || '-')}</td>
           <td>
-            <select class="pair-status-select ${p.status === 'AVAILABLE' ? 'status-available' : 'status-sold'}" data-status-pair="${p.pair_id}" data-original-status="${p.status}" ${statusDisabled ? 'disabled' : ''}>
+            <select class="pair-status-select ${p.status === 'AVAILABLE' ? 'status-available' : 'status-sold'}" data-status-pair="${escapeHtml(p.pair_id)}" data-original-status="${escapeHtml(p.status)}" ${statusDisabled ? 'disabled' : ''}>
               <option value="AVAILABLE" ${p.status === 'AVAILABLE' ? 'selected' : ''} style="color:#1f7a4e;">Available</option>
               <option value="SOLD" ${p.status === 'SOLD' ? 'selected' : ''} style="color:#c45555;">Sold</option>
             </select>
           </td>
           <td>
             <div class="sold-date-cell">
-              <span class="sold-date">${soldDateText}</span>
+              <span class="sold-date">${escapeHtml(soldDateText)}</span>
               ${editBtnHtml}
             </div>
           </td>
@@ -1292,7 +1321,7 @@ function renderStockInForm(item, pair = null, options = {}) {
       remarks: document.getElementById('siRemarks').value.trim()
     };
 
-    if (!payload.us_size || !payload.gender || !payload.pair_condition || !payload.cost_price || !payload.selling_price) {
+    if (!payload.us_size || !payload.gender || !payload.pair_condition || !Number.isFinite(payload.cost_price) || payload.cost_price < 0 || !Number.isFinite(payload.selling_price) || payload.selling_price <= 0) {
       return showToast('Please complete all pair fields', false);
     }
 
@@ -1369,7 +1398,7 @@ function confirmSellToZeroStock(onStockInFirst) {
 
 async function markSold(pairId, itemId, isWaitingStock = false, availableCount = null, onStockInFirst = null) {
   if (isWaitingStock) {
-    alert('This item is in Waiting Stock and cannot be sold yet until restocked.');
+    showToast('This item is in Waiting Stock and cannot be sold yet until restocked.', false);
     return false;
   }
 
@@ -1399,9 +1428,10 @@ async function markSold(pairId, itemId, isWaitingStock = false, availableCount =
     return true;
   } catch (err) {
     if ((err.message || '').includes('cannot be sold')) {
-      alert('This item is in Waiting Stock and cannot be sold yet until restocked.');
+      showToast('This item is in Waiting Stock and cannot be sold yet until restocked.', false);
+    } else {
+      showToast(err.message, false);
     }
-    showToast(err.message, false);
     return false;
   }
 }
@@ -1414,12 +1444,16 @@ if (downloadCsv) {
       i.item_name, i.sku, i.brand_name, i.colorway, i.qty_available,
       i.status, friendlyMove(i.last_movement_type)+' '+(i.last_movement_at || '')
     ]));
-    const csv = rows.map(r => r.map(val => `"${val}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const csv = rows.map(r => r.map(formatCsvField).join(',')).join('\r\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'inventory.csv'; a.click();
-    URL.revokeObjectURL(url);
+    a.href = url;
+    a.download = 'inventory.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   });
 }
 
@@ -1560,18 +1594,18 @@ function renderStaffTable(staffRows, page = 1) {
   } else {
     tbody.innerHTML = pagedRows.map((staff) => `
       <tr class="staff-table-row" data-staff-user-id="${staff.user_id}">
-        <td>${staff.user_id}</td>
-        <td class="staff-name-cell" title="${getStaffDisplayName(staff) || '-'}">${getStaffDisplayName(staff) || '-'}</td>
+        <td>${escapeHtml(staff.user_id)}</td>
+        <td class="staff-name-cell" title="${escapeHtml(getStaffDisplayName(staff) || '-')}">${escapeHtml(getStaffDisplayName(staff) || '-')}</td>
         <td>${formatStaffStartDate(staff.created_at)}</td>
         <td>${getYearsOfService(staff.created_at)}</td>
-        <td>${staff.username}</td>
-        <td>${staff.email}</td>
+        <td>${escapeHtml(staff.username)}</td>
+        <td>${escapeHtml(staff.email)}</td>
         <td><span class="status-pill ${Number(staff.is_active) ? 'status-instock' : 'status-wait'}">${Number(staff.is_active) ? 'Active' : 'Inactive'}</span></td>
         <td>${formatStaffTerminatedDate(staff.terminated_at)}</td>
         <td>
           <div class="staff-actions">
-            <button type="button" class="mini-btn outlined-btn" data-staff-action="toggle-status" data-user-id="${staff.user_id}" data-next-status="${Number(staff.is_active) ? 0 : 1}">${Number(staff.is_active) ? 'Deactivate' : 'Activate'}</button>
-            <button type="button" class="mini-btn secondary-btn" data-staff-action="send-reset" data-user-id="${staff.user_id}" ${Number(staff.is_active) ? '' : 'disabled'}>Send Reset Link</button>
+            <button type="button" class="mini-btn outlined-btn" data-staff-action="toggle-status" data-user-id="${escapeHtml(staff.user_id)}" data-next-status="${Number(staff.is_active) ? 0 : 1}">${Number(staff.is_active) ? 'Deactivate' : 'Activate'}</button>
+            <button type="button" class="mini-btn secondary-btn" data-staff-action="send-reset" data-user-id="${escapeHtml(staff.user_id)}" ${Number(staff.is_active) ? '' : 'disabled'}>Send Reset Link</button>
           </div>
         </td>
       </tr>
@@ -1703,7 +1737,7 @@ if (staffEditSaveBtn) {
       return showToast('Phone number must be 9 digits after +639.', false);
     }
 
-    const adminPassword = prompt('Enter your admin password to save staff details:') || '';
+    const adminPassword = await requestAdminPassword('save staff details');
     if (!adminPassword) return;
 
     try {
@@ -1966,12 +2000,12 @@ function renderHomeStockStatusText(stockStatusText, stockSummary) {
     || `Waiting Stock: ${waitingStockItems} item${waitingStockItems === 1 ? '' : 's'} (Stock below 25%)`;
 
   container.innerHTML = `
-    <p class="stock-summary-head">${summaryText}</p>
+    <p class="stock-summary-head">${escapeHtml(summaryText)}</p>
     <div class="stock-text-line in-stock">
-      <strong>${inStockText}</strong>
+      <strong>${escapeHtml(inStockText)}</strong>
     </div>
     <div class="stock-text-line waiting">
-      <strong>${waitingStockText}</strong>
+      <strong>${escapeHtml(waitingStockText)}</strong>
     </div>
   `;
 }
@@ -2212,8 +2246,8 @@ function openProfitPerMonthModal(monthlyProfit = []) {
     } else {
       tbody.innerHTML = sortedRows.map((row) => `
         <tr>
-          <td>${row.month_label}</td>
-          <td>${row.sold_pairs}</td>
+          <td>${escapeHtml(row.month_label)}</td>
+          <td>${Number(row.sold_pairs || 0)}</td>
           <td>${formatPeso(row.total_sales)}</td>
           <td>${formatPeso(row.total_cost)}</td>
           <td>${formatPeso(row.total_profit)}</td>
