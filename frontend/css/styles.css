@@ -29,7 +29,6 @@ body {
 
 a { color: var(--primary); text-decoration: none; }
 
-/* Auth layout */
 .auth-wrapper {
   display: grid;
   grid-template-columns: 1.2fr 1fr;

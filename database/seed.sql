@@ -1,6 +1,3 @@
--- Non-destructive demo seed.
--- Existing users, inventory, and logs are preserved.
-
 SET @adidas := (SELECT brand_id FROM brands WHERE brand_name='Adidas');
 SET @nike := (SELECT brand_id FROM brands WHERE brand_name='Nike');
 
@@ -37,8 +34,6 @@ VALUES
 ('P-016', @item2, '9', 'Male', 'New', 2500.00, 3300.00, NULL, 'AVAILABLE', NULL, NULL),
 ('P-017', @item2, '9', 'Male', 'New', 2500.00, 3300.00, NULL, 'AVAILABLE', NULL, NULL);
 
--- Optional activity seed: inserts only if at least one user exists.
--- This avoids FK errors when running with zero default users.
 SET @seed_user := (SELECT user_id FROM users ORDER BY created_at ASC LIMIT 1);
 
 INSERT INTO activity_log (user_id, action_type, item_id, pair_id, quantity, sold_price, description, timestamp)

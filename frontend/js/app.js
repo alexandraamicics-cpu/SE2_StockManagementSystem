@@ -34,7 +34,6 @@ async function api(url, options = {}) {
   return body;
 }
 
-// state
 let currentUser = null;
 let itemsCache = [];
 let archivedItemsCache = [];
@@ -720,7 +719,6 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   });
 });
 
-// Add item modal
 let editingItemId = null;
 const addItemBtn = document.getElementById('addItemBtn');
 if (addItemBtn) {
@@ -1457,7 +1455,6 @@ if (downloadCsv) {
   });
 }
 
-// Settings
 const setSuffixSelect = document.getElementById('setSuffix');
 if (setSuffixSelect) {
   syncSelectPlaceholderState(setSuffixSelect);
@@ -2011,7 +2008,6 @@ function renderHomeStockStatusText(stockStatusText, stockSummary) {
 }
 
 
-// Analytics
 const analyticsCharts = {};
 
 function formatPesoCompact(value) {
@@ -2610,7 +2606,6 @@ function renderSizeDistributionChart(canvasId, data) {
 }
 
 
-// modal backdrop click to close
 const modalBackdrop = document.getElementById('modalBackdrop');
 if (modalBackdrop) {
   modalBackdrop.addEventListener('click', (e) => {
