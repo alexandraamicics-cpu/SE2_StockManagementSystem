@@ -1,4 +1,4 @@
-# 1800Soles Stock Management System
+# 1800Soles: Stock Management System
 
 A full-stack stock management system for 1800Soles built with Node.js, Express, MySQL, and vanilla HTML/CSS/JavaScript.
 

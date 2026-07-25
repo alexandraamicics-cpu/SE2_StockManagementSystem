@@ -111,9 +111,9 @@ async function sendResetEmail(email, token) {
   await transporter.sendMail({
     from,
     to: cleanEnv(email).toLowerCase(),
-    subject: '1800Soles Password Reset Verification',
-    text: `Hello,\n\nWe received a request to reset the password for your 1800Soles Stock Management System account.\n\nTo verify your request and create a new password, please click the link below:\n\n${resetUrl}\n\nThis link will expire in 1 hour for security purposes. If you did not request a password reset, please ignore this email or contact your system administrator immediately.\n\nThank you,\n1800Soles Stock Management System`,
-    html: `<p>Hello,</p><p>We received a request to reset the password for your 1800Soles Stock Management System account.</p><p>To verify your request and create a new password, please click the link below:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>This link will expire in 1 hour for security purposes. If you did not request a password reset, please ignore this email or contact your system administrator immediately.</p><p>Thank you,<br>1800Soles Stock Management System</p>`
+    subject: '1800Soles: Stock Management System Password Reset Verification',
+    text: `Hello,\n\nWe received a request to reset the password for your 1800Soles: Stock Management System account.\n\nTo verify your request and create a new password, please click the link below:\n\n${resetUrl}\n\nThis link will expire in 1 hour for security purposes. If you did not request a password reset, please ignore this email or contact your system administrator immediately.\n\nThank you,\n1800Soles: Stock Management System`,
+    html: `<p>Hello,</p><p>We received a request to reset the password for your 1800Soles: Stock Management System account.</p><p>To verify your request and create a new password, please click the link below:</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>This link will expire in 1 hour for security purposes. If you did not request a password reset, please ignore this email or contact your system administrator immediately.</p><p>Thank you,<br>1800Soles: Stock Management System</p>`
   });
 }
 

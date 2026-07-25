@@ -1,7 +1,7 @@
 {
   "name": "stockmanagementsystem",
   "version": "1.0.0",
-  "description": "1800Soles Stock Management System (Express + MySQL + vanilla JS)",
+  "description": "1800Soles: Stock Management System (Express + MySQL + vanilla JS)",
   "main": "backend/index.js",
   "scripts": {
     "start": "node backend/index.js",
