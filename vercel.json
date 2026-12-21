@@ -1,0 +1,5 @@
+{
+  "buildCommand": "node backend/scripts/buildStatic.js",
+  "outputDirectory": "public",
+  "rewrites": [{"source":"/api/(.*)","destination":"/api/index"}]
+}

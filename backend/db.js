@@ -8,13 +8,13 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 const { config } = getDatabaseConfig();
 
 const pool = mysql.createPool({
-  host: config.host,
+  host: config.host, ssl: config.ssl,
   user: config.user,
   password: config.password,
   database: config.database,
   port: config.port,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: process.env.VERCEL ? 3 : 10,
   queueLimit: 0
 });
 

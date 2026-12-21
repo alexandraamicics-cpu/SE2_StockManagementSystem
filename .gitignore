@@ -32,3 +32,7 @@ build/
 1800Soles_STP_Test_PassFail_Criteria_UPDATED*.xlsx
 users_reset_backup_*.sql
 docs/
+.vercel
+.env*
+
+/public/

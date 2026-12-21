@@ -24,7 +24,8 @@ function getDatabaseConfig({ includeDatabase = true } = {}) {
     user: requireEnv('DB_USER'),
     password: process.env.DB_PASSWORD || '',
     port: Number(clean(process.env.DB_PORT) || '3306'),
-    multipleStatements: true
+    multipleStatements: true,
+    ...((process.env.VERCEL || process.env.DB_SSL === "true") ? {ssl: {rejectUnauthorized: true}} : {})
   };
 
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) {

@@ -26,10 +26,10 @@ if (isProduction) {
   app.set('trust proxy', 1);
 }
 
-const allowedOrigin = process.env.FRONTEND_ORIGIN || process.env.APP_BASE_URL || `http://localhost:${PORT}`;
+const allowedOrigin = process.env.FRONTEND_ORIGIN || process.env.APP_BASE_URL || `http://127.0.0.1:${PORT}`;
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || origin === allowedOrigin) return callback(null, true);
+    if (!origin || origin === allowedOrigin || (process.env.VERCEL_BRANCH_URL && origin === 'https://' + process.env.VERCEL_BRANCH_URL)) return callback(null, true);
     return callback(new Error('CORS origin not allowed'));
   },
   credentials: true
@@ -47,21 +47,21 @@ app.use('/api', (_req, res, next) => {
   next();
 });
 
-async function start() {
+function configure() {
   let dbConfig;
   try {
     if (!process.env.SESSION_SECRET) {
       throw new Error('SESSION_SECRET is required. Check your .env file.');
     }
-    const migrated = await migrateDatabase();
+
     dbConfig = getDatabaseConfig().config;
-    console.log(`Database ready: ${migrated.dbName}`);
+
   } catch (err) {
     console.error(`Startup failed: ${err.message}`);
-    process.exit(1);
+    throw err;
   }
 
-  const sessionStore = new MySQLStore(dbConfig);
+  const sessionStore = new MySQLStore({ ...dbConfig, multipleStatements: false, createDatabaseTable: false, clearExpired: !process.env.VERCEL, connectionLimit: 2 });
   const cookieMaxAge = Number(process.env.SESSION_COOKIE_MAX_AGE_MS || 1000 * 60 * 60 * 8);
 
   app.use(session({
@@ -95,9 +95,13 @@ async function start() {
     res.status(404).json({ error: 'Not found' });
   });
 
-  app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
+  return app;
 }
 
-start();
+if (require.main === module) {
+  migrateDatabase().then(() => {
+    configure().listen(PORT, '127.0.0.1', () => console.log('Listening on http://127.0.0.1:' + PORT));
+  }).catch(err => { console.error(err.message); process.exitCode = 1; });
+} else {
+  module.exports = configure();
+}
