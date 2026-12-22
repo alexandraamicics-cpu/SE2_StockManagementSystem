@@ -1,6 +1,4 @@
-const pool = require('../db');
-
-async function generateUserId(db = pool) {
+async function generateUserId(db = require('../db')) {
   const now = new Date();
   const year = now.getFullYear();
   const prefix = String(year);
@@ -14,7 +12,7 @@ async function generateUserId(db = pool) {
     [`${prefix}%`]
   );
   let nextSeq = 1;
-  if (rows[0].maxId) {
+  if (rows[0]?.maxId) {
     const current = rows[0].maxId;
     const suffix = parseInt(current.slice(4), 10);
     nextSeq = suffix + 1;
