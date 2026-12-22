@@ -15,7 +15,7 @@ const activityRoutes = require('./routes/activity');
 const analyticsRoutes = require('./routes/analytics');
 const settingsRoutes = require('./routes/settings');
 const overviewRoutes = require('./routes/overview');
-const { getDatabaseConfig } = require('./config/dbConfig');
+const pool = require('./db');
 const { migrateDatabase } = require('./scripts/dbMigrate');
 
 const app = express();
@@ -48,20 +48,9 @@ app.use('/api', (_req, res, next) => {
 });
 
 function configure() {
-  let dbConfig;
-  try {
-    if (!process.env.SESSION_SECRET) {
-      throw new Error('SESSION_SECRET is required. Check your .env file.');
-    }
-
-    dbConfig = getDatabaseConfig().config;
-
-  } catch (err) {
-    console.error(`Startup failed: ${err.message}`);
-    throw err;
-  }
-
-  const sessionStore = new MySQLStore({ ...dbConfig, multipleStatements: false, createDatabaseTable: false, clearExpired: !process.env.VERCEL, connectionLimit: 2 });
+  if (!process.env.SESSION_SECRET) throw new Error('SESSION_SECRET is required.');
+  // Reuse the TLS-enabled pool. The store filters SSL out of its own pool options.
+  const sessionStore = new MySQLStore({ createDatabaseTable: false, clearExpired: !process.env.VERCEL, endConnectionOnClose: false }, pool);
   const cookieMaxAge = Number(process.env.SESSION_COOKIE_MAX_AGE_MS || 1000 * 60 * 60 * 8);
 
   app.use(session({
