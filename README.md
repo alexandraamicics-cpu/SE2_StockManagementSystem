@@ -1,6 +1,6 @@
 # 1800Soles: Stock Management System
 
-[Protected preview](https://soles-stock-management-6wv2g9czf-alexandraamicics-cpu.vercel.app/) · [Vercel project](https://vercel.com/alexandraamicics-cpu/soles-stock-management)
+[Protected preview](https://soles-stock-management-rgup5ujw9-alexandraamicics-cpu.vercel.app/) · [Vercel project](https://vercel.com/alexandraamicics-cpu/soles-stock-management)
 
 This branch adapts [the original 1800Soles project](https://github.com/gianerapisura-pn/SE2_StockManagementSystem) for Vercel. The static build copies the frontend and images to public. The Express function serves /api routes. Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD and SESSION_SECRET in the preview environment. Initialize the MySQL-compatible database before deploying. The first registration creates the administrator. Keep the deployment protected. Configure SMTP separately for password recovery.
 
